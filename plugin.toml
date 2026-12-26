@@ -1,0 +1,195 @@
+# What Ferrosky has to know about the plugin. The guide explains every field:
+# https://github.com/acocalypso/ferrosky/blob/main/docs/PLUGINS.md
+id = "lucky-imaging"
+name = "Lucky imaging"
+version = "0.2.3"
+license = "MPL-2.0"
+authors = ["Christian Wöhrle"]
+repository = "https://github.com/acocalypso/ferrosky-lucky-imaging"
+ferrosky = ">=0.2.18"
+protocol = 1
+# It runs the camera and moves the focuser.
+scope = "control"
+
+[entry]
+x86_64-pc-windows-msvc = "lucky-imaging.exe"
+x86_64-unknown-linux-gnu = "lucky-imaging"
+aarch64-unknown-linux-gnu = "lucky-imaging"
+x86_64-apple-darwin = "lucky-imaging"
+aarch64-apple-darwin = "lucky-imaging"
+
+[permissions]
+devices = ["camera", "focuser"]
+frameStream = true
+network = false
+routes = [{ path = "/", scope = "control" }]
+
+# Settings of the user, kept in the profile.
+
+[extensions.settings]
+title = "Lucky imaging"
+
+[extensions.settings.schema]
+type = "object"
+x-ferrosky-order = ["outputFolder", "fileName", "reserveGb", "previewFps", "playbackFps"]
+
+[extensions.settings.schema.properties.outputFolder]
+type = "string"
+title = "Folder for videos"
+description = "Full path on the computer with Ferrosky, for example a USB drive. Empty: the image folder of the profile"
+maxLength = 1024
+default = ""
+
+[extensions.settings.schema.properties.fileName]
+type = "string"
+title = "File name"
+description = "Possible parts: {date}, {time}, {target}, {filter}, {camera}, {format}, {sequence}"
+minLength = 1
+maxLength = 256
+default = "{date}_{time}_{target}_{filter}_{camera}_{sequence}"
+
+[extensions.settings.schema.properties.reserveGb]
+type = "number"
+title = "Keep free on the disk (GB)"
+description = "A recording stops when less space is left"
+minimum = 0
+maximum = 100000
+default = 2
+
+[extensions.settings.schema.properties.previewFps]
+type = "integer"
+title = "Preview pictures per second"
+description = "More need more computing power. The recording always gets every frame"
+minimum = 1
+maximum = 15
+default = 5
+
+[extensions.settings.schema.properties.playbackFps]
+type = "number"
+title = "Playback speed of AVI (frames per second)"
+description = "Only for players. The recording itself runs as fast as the camera"
+minimum = 1
+maximum = 240
+default = 25
+
+# The step for sequences.
+
+[[extensions.instructions]]
+kind = "record-video"
+name = "Record video"
+description = "Records many short exposures of the Moon, the Sun or a planet as SER or AVI"
+
+[extensions.instructions.settings]
+type = "object"
+x-ferrosky-order = ["durationSeconds", "frames", "format", "exposureMs", "gain", "offset", "region", "findPlanet", "binning"]
+
+[extensions.instructions.settings.properties.durationSeconds]
+type = "number"
+title = "Duration (seconds)"
+description = "0 for no limit; then set the number of frames"
+minimum = 0
+maximum = 86400
+default = 60
+
+[extensions.instructions.settings.properties.frames]
+type = "integer"
+title = "Frames"
+description = "Ends earlier after so many frames; 0 for no limit"
+minimum = 0
+maximum = 100000000
+default = 0
+
+[extensions.instructions.settings.properties.format]
+type = "string"
+title = "Format"
+description = "SER is best for stacking programs. AVI is lossless too and needs ffmpeg"
+enum = ["SER", "AVI"]
+default = "SER"
+
+[extensions.instructions.settings.properties.exposureMs]
+type = "number"
+title = "Exposure (milliseconds)"
+minimum = 0.001
+maximum = 60000
+default = 10
+
+[extensions.instructions.settings.properties.gain]
+type = "integer"
+title = "Gain"
+description = "Empty: as set in Ferrosky"
+minimum = 0
+maximum = 100000
+
+[extensions.instructions.settings.properties.offset]
+type = "integer"
+title = "Offset"
+description = "Empty: as set in Ferrosky"
+minimum = 0
+maximum = 100000
+
+[extensions.instructions.settings.properties.region]
+type = "string"
+title = "Region"
+description = "Part in the middle of the sensor as width x height, for example 640 x 480, or Whole sensor. Smaller is faster"
+maxLength = 32
+default = "Whole sensor"
+
+[extensions.instructions.settings.properties.findPlanet]
+type = "boolean"
+title = "Find the planet first"
+description = "Looks for it on the whole sensor and puts the region around it. The step fails when there is none"
+default = false
+
+[extensions.instructions.settings.properties.binning]
+type = "integer"
+title = "Binning"
+minimum = 1
+maximum = 8
+default = 1
+
+[[extensions.panels]]
+id = "recording"
+title = "Lucky imaging"
+placement = "toolsPage"
+items = [
+  { type = "value", label = "Status", source = { route = "/status", pointer = "/text", everyS = 1 } },
+  { type = "image", label = "Preview of the camera, with stretched brightness", route = "/preview", everyS = 1 },
+  { type = "form", title = "1. Set the camera", route = "/preview/start", submit = "Start preview", schema = { type = "object", x-ferrosky-order = ["exposureMs", "gain", "offset", "region", "width", "height"], properties = { exposureMs = { type = "number", title = "Exposure (milliseconds)", description = "Try 5 to 20 for planets, 1 to 5 for the Moon. Empty: as before", minimum = 0.001, maximum = 60000 }, gain = { type = "integer", title = "Gain", description = "Empty: as before", minimum = 0, maximum = 100000 }, offset = { type = "integer", title = "Offset", description = "Raise it when the dark sky is cut off at 0. Empty: as before", minimum = 0, maximum = 100000 }, region = { type = "string", title = "Region", description = "A smaller part of the sensor gives more frames per second", enum = ["As before", "Whole sensor", "1920 x 1080", "1280 x 960", "1024 x 768", "800 x 600", "640 x 480", "320 x 240"], default = "As before" }, width = { type = "integer", title = "Own width of the region (pixels)", description = "Empty: as chosen above. Give the height too", minimum = 16, maximum = 100000 }, height = { type = "integer", title = "Own height of the region (pixels)", description = "Empty: as chosen above. Give the width too", minimum = 16, maximum = 100000 } } } },
+  { type = "button", label = "Find the planet and put the region around it", route = "/region/find" },
+  { type = "button", label = "Region in the middle of the sensor", route = "/region/middle" },
+  { type = "form", title = "Move the region", route = "/region/position", method = "PUT", submit = "Move", schema = { type = "object", x-ferrosky-order = ["left", "top"], required = ["left", "top"], properties = { left = { type = "integer", title = "Left edge (pixels)", description = "From the left edge of the sensor. An even number for a colour camera", minimum = 0, maximum = 100000 }, top = { type = "integer", title = "Top edge (pixels)", description = "From the top edge of the sensor. An even number for a colour camera", minimum = 0, maximum = 100000 } } } },
+  { type = "value", label = "Camera settings", source = { route = "/settings", pointer = "/summary", everyS = 2 } },
+  { type = "value", label = "Brightest parts of the picture (50 to 80 is good)", unit = "%", decimals = 0, source = { route = "/histogram", pointer = "/levelPercent", everyS = 1 } },
+  { type = "chart", title = "Brightness, dark to bright", points = 256, series = [{ label = "Pixels", source = { route = "/histogram", pointer = "/bins", everyS = 1 } }] },
+  { type = "form", title = "2. Record", route = "/recording/start", submit = "Start recording", schema = { type = "object", x-ferrosky-order = ["durationSeconds", "format", "target"], properties = { durationSeconds = { type = "number", title = "Duration (seconds)", description = "0: until you stop it", minimum = 0, maximum = 86400, default = 60 }, format = { type = "string", title = "Format", description = "SER is best for stacking programs. AVI needs ffmpeg", enum = ["SER", "AVI"], default = "SER" }, target = { type = "string", title = "Target", description = "For the file name, for example Jupiter", maxLength = 64 } } } },
+  { type = "button", label = "Stop", route = "/stop" },
+  { type = "button", label = "Save preview picture", route = "/snapshot" },
+  { type = "value", label = "Frames per second", decimals = 1, source = { route = "/status", pointer = "/currentFps", everyS = 1 } },
+  { type = "value", label = "Frames in the video", source = { route = "/status", pointer = "/writtenFrames", everyS = 1 } },
+  { type = "value", label = "Lost frames", source = { route = "/status", pointer = "/droppedFrames", everyS = 1 } },
+  { type = "value", label = "File", source = { route = "/status", pointer = "/path", everyS = 2 } },
+  { type = "text", text = "Was a recording interrupted, for example by a power failure? This copies its whole frames into a new file and keeps the old one." },
+  { type = "button", label = "Rescue interrupted recordings", route = "/recording/recover" },
+]
+
+[[extensions.panels]]
+id = "focus"
+title = "Lucky focus"
+placement = "toolsPage"
+items = [
+  { type = "text", text = "Start the preview on the page Lucky imaging and focus roughly by hand. Then search the best focus here, or practise first." },
+  { type = "value", label = "In use", source = { route = "/focus", pointer = "/source", everyS = 2 } },
+  { type = "value", label = "Sharpness", source = { route = "/focus", pointer = "/sharpnessText", everyS = 1 } },
+  { type = "value", label = "Focuser position", source = { route = "/focus", pointer = "/position", everyS = 1 } },
+  { type = "image", label = "Preview of the camera, with stretched brightness", route = "/preview", everyS = 1 },
+  { type = "chart", title = "Sharpness of the last pictures", points = 200, series = [{ label = "Sharpness", source = { route = "/focus", pointer = "/scores", everyS = 1 } }] },
+  { type = "form", title = "1. What do you see?", route = "/focus/settings", method = "PUT", submit = "Apply", schema = { type = "object", x-ferrosky-order = ["target", "step", "maxDisplacement"], properties = { target = { type = "string", title = "Target", enum = ["moon", "planet", "saturn", "solar-white", "solar-ha"], default = "moon" }, step = { type = "integer", title = "Steps between two positions", description = "Larger for a focuser with fine steps", minimum = 1, maximum = 1000, default = 25 }, maxDisplacement = { type = "integer", title = "Longest way from the start (steps)", description = "At least 3 times the steps above", minimum = 2, maximum = 5000, default = 150 } } } },
+  { type = "form", title = "2. Search the best focus", route = "/focus/auto", submit = "Search now", schema = { type = "object", x-ferrosky-order = ["acknowledgeMotion", "solarFilter"], properties = { acknowledgeMotion = { type = "boolean", title = "The focuser may move", default = false }, solarFilter = { type = "boolean", title = "For the Sun: a proper solar filter is mounted", default = false } } } },
+  { type = "value", label = "Search", source = { route = "/focus", pointer = "/text", everyS = 1 } },
+  { type = "chart", title = "Sharpness at each position", points = 20, series = [{ label = "Sharpness", source = { route = "/focus", pointer = "/curve", everyS = 1 } }] },
+  { type = "button", label = "Stop the focuser", route = "/focus/stop" },
+  { type = "form", title = "Move by hand", route = "/focus/move", submit = "Move", schema = { type = "object", x-ferrosky-order = ["steps", "acknowledgeMotion", "solarFilter"], properties = { steps = { type = "integer", title = "Steps", description = "Negative moves the other way", minimum = -5000, maximum = 5000, default = 10 }, acknowledgeMotion = { type = "boolean", title = "The focuser may move", default = false }, solarFilter = { type = "boolean", title = "For the Sun: a proper solar filter is mounted", default = false } } } },
+  { type = "text", text = "Practise without a telescope: a drawn Moon and a focuser that exists only in the computer. Search and recording work as with the real ones." },
+  { type = "button", label = "Practise", route = "/focus/practice", method = "POST" },
+  { type = "button", label = "Back to my camera", route = "/focus/practice", method = "DELETE" },
+]
