@@ -9,14 +9,14 @@ permissions:
 
 env:
   # The version of Ferrosky whose tools pack and sign the plugin.
-  FERROSKY: v0.3.0
+  FERROSKY: v0.2.59
 
 jobs:
   build:
     strategy:
       matrix:
         include:
-          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-2025 }
           # An old Linux, so that the program also runs on older systems.
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
@@ -24,10 +24,10 @@ jobs:
           - { target: aarch64-apple-darwin, os: macos-latest }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --target ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
           path: |
@@ -41,24 +41,20 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The tag must be the version in plugin.toml
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" plugin.toml
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/ferrosky
-          key: ferrosky-${{ env.FERROSKY }}
-      - name: Install the Ferrosky tools
+      - name: Get the Ferrosky tools
         run: |
-          command -v ferrosky || cargo install --locked ferrosky \
-            --git https://github.com/acocalypso/ferrosky --tag "$FERROSKY"
-      - uses: actions/download-artifact@v4
+          curl -fsSL --retry 3 "https://github.com/acocalypso/ferrosky/releases/download/$FERROSKY/ferrosky-${FERROSKY#v}-linux-x86_64.tar.gz" |
+            sudo tar -xz -C /usr/local/bin --strip-components 2 "ferrosky-${FERROSKY#v}-linux-x86_64/bin/ferrosky"
+      - uses: actions/download-artifact@v8
         with:
           path: built
       - name: Pack
         run: |
-          for target in $(ls built); do
-            ferrosky plugin pack --target "$target" --binary "$(ls -d built/$target/*)"
+          for program in built/*/*; do
+            ferrosky plugin pack --target "$(basename "$(dirname "$program")")" --binary "$program"
           done
       - name: Sign
         env:
