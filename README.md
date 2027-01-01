@@ -21,6 +21,11 @@ It is a port of the PINS plugin LuckyCapture by the same author.
 - Measures the sharpness and finds the best focus with your focuser. You can practise that indoors.
 - Adds the step **Record video** to the sequencer.
 
+## Install
+
+Open **Plugins** in the desktop app or the web interface of Ferrosky 0.2.59 or newer, choose **Lucky
+imaging** and install it.
+
 ## Record a video
 
 1. Connect the camera in Ferrosky and open the page **Lucky imaging** among the plugins.
